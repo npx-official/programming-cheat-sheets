@@ -41,7 +41,7 @@ sudo dnf group install "Development Tools"                             # Fedora
 sudo pacman -S base-devel gdb valgrind clang cmake pkgconf             # Arch
 xcode-select --install && brew install gcc cmake pkg-config            # macOS
 
-cc --version        # cc عادةً رابط رمزي إلى gcc أو clang
+cc --version        # cc is normally a symlink to gcc or clang
 gcc --version
 clang --version
 ```
@@ -68,17 +68,17 @@ cc -std=c17 -Wall -Wextra -O2 main.c -o hello && ./hello
 البرنامج وحدة ترجمة واحدة أو أكثر (`.c`) تُترجم منفصلة ثم تُربط. واحدة فقط تُعرّف `main`.
 
 ```c
-#include <stdio.h>       /* المعالج الأولي: لصق التعريفات */
-#include "local.h"       /* علامات الاقتباس: المجلد الحالي أولاً */
+#include <stdio.h>       /* the preprocessor pastes the definitions */
+#include "local.h"       /* quotes: current directory first */
 
-#define MAX 100          /* ماكرو شبيه بالكائن */
+#define MAX 100          /* object-like macro */
 
-static int helper(int);  /* ارتباط داخلي: هذه الوحدة فقط */
+static int helper(int);  /* internal linkage: this TU only */
 
 int main(int argc, char **argv) {
-    (void)argv;              /* إسكات تحذير الوسيط غير المستخدم */
+    (void)argv;              /* silence unused-parameter warnings */
     printf("%d\n", helper(MAX));
-    return 0;                /* C99+: الوصول لنهاية main يُرجع 0 أيضاً */
+    return 0;                /* C99+: reaching end of main also returns 0 */
 }
 ```
 
@@ -98,12 +98,12 @@ int main(int argc, char **argv) {
 استبدال نصي قبل التحليل؛ لا يعرف الأنواع ولا النطاقات.
 
 ```c
-#include <stdio.h>        /* مسارات النظام: مجلدات -I و /usr/include */
-#include "config.h"       /* المجلد الحالي أولاً ثم مسارات -I */
-#include_next <stdio.h>    /* GCC/Clang: تابع بعد هذا المجلد */
+#include <stdio.h>        /* system paths: -I dirs and /usr/include */
+#include "config.h"       /* current directory first, then -I paths */
+#include_next <stdio.h>    /* GCC/Clang: continue after this directory */
 
 #define BUFFER_SIZE 4096
-#define SQUARE(x) ((x) * (x))            /* الأقواس إلزامية */
+#define SQUARE(x) ((x) * (x))            /* parentheses are mandatory */
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
 #define ARRAY_LEN(a) (sizeof(a) / sizeof((a)[0]))
 ```
@@ -120,7 +120,7 @@ int main(int argc, char **argv) {
 
 ```c
 #define STR(x) #x                  /* stringize: STR(42) -> "42" */
-#define XSTR(x) STR(x)             /* وسّع الوسيط أولاً */
+#define XSTR(x) STR(x)             /* expand the argument first */
 #define CAT(a, b) a##b             /* paste: CAT(foo, 1) -> foo1 */
 #define LOG2(fmt, ...) fprintf(stderr, fmt "\n" __VA_OPT__(,) __VA_ARGS__) /* C23 */
 #define LOG3(fmt, ...) fprintf(stderr, fmt "\n", ##__VA_ARGS__)            /* GNU */
@@ -139,7 +139,7 @@ int main(int argc, char **argv) {
 
 #ifndef CONFIG_H
 #define CONFIG_H
-/* جسم الترويسة */
+/* header body */
 #endif
 
 #ifdef NDEBUG
@@ -216,7 +216,7 @@ int d = 42, oct = 052, hex = 0x2A, bin = 0b101010;  /* 0b: C23 */
 long l = 42L;  unsigned long long u = 42ULL;  float g = 1.5f;
 double f = 1.5e3, h = 0x1.8p1;                      /* hex float: 3.0 */
 char ch = 'A', nl = '\n', zero = '\0';
-const char *s = "hello" " " "world";                 /* تُلصق أثناء الترجمة */
+const char *s = "hello" " " "world";                 /* concatenated */
 ```
 
 المحارف الهاربة: `\n \t \r \0 \\ \' \" \a \b \f \v \xHH \ooo \uXXXX \UXXXXXXXX`. `'\0'` يُنهي النصوص؛ `'0'` تساوي 48. نصوص `char` العادية بايتات (UTF-8 على Linux)؛ `L"..."` نوعها `wchar_t[]` (4 بايت على Linux و2 على Windows)، و`u"..."` نوعها `char16_t[]`، و`U"..."` نوعها `char32_t[]`، و`u8"..."` بترميز UTF-8 (`char8_t[]` في C23).
@@ -229,16 +229,16 @@ const char *s = "hello" " " "world";                 /* تُلصق أثناء ا
 ## 7) المتغيرات والثوابت وفئات التخزين والمحددات
 
 ```c
-int g;                 /* نطاق ملف، ارتباط خارجي، تصفير */
-static int s;          /* نطاق ملف، ارتباط داخلي، تصفير */
-extern int e;          /* تعريف: معرّف في وحدة أخرى */
-const int k = 42;      /* كائن للقراءة فقط، ارتباط خارجي */
+int g;                 /* file scope, external linkage, zero-initialized */
+static int s;          /* file scope, internal linkage, zero-initialized */
+extern int e;          /* declaration: defined in another TU */
+const int k = 42;      /* read-only object, still external linkage */
 
 void f(void) {
-    int local = 1;          /* تخزين تلقائي، قيمة غير محددة */
-    static int calls;       /* عمر البرنامج، تُهيأ مرة إلى 0 */
-    register int r = 2;     /* تلميح فقط؛ لا يمكن أخذ عنوانه */
-    _Thread_local int tls;  /* نسخة لكل خيط (C11) */
+    int local = 1;          /* automatic storage, indeterminate value */
+    static int calls;       /* static duration, initialized once to 0 */
+    register int r = 2;     /* hint only; cannot take its address */
+    _Thread_local int tls;  /* one instance per thread (C11) */
 }
 ```
 
@@ -280,13 +280,13 @@ void f(void) {
 `*p++` تعني `*(p++)`؛ و`*p++ = *q++` تنسخ ثم تقدم المؤشرين. التحويل يلتصق أقوى من `*`؛ و`sizeof` أقوى من `*` لكن `sizeof *p` سليم. أضف أقواساً عند الشك. القسمة الصحيحة تقتطع نحو الصفر و`%` تتبع إشارة المقسوم.
 
 ```c
-x |=  (1u << n);        /* ضع البت n */
-x &= ~(1u << n);        /* امسح البت n */
-x ^=  (1u << n);        /* اقلب البت n */
-x & (x - 1)             /* امسح أدنى بت مضبوط (x != 0) */
-x & -x                  /* اعزل أدنى بت مضبوط */
-(x & (x - 1)) == 0      /* قوة للاثنين (x != 0) */
-__builtin_popcount(x)   /* عدد البتات، GCC/Clang */
+x |=  (1u << n);        /* set bit n */
+x &= ~(1u << n);        /* clear bit n */
+x ^=  (1u << n);        /* toggle bit n */
+x & (x - 1)             /* clear lowest set bit (x != 0) */
+x & -x                  /* isolate lowest set bit */
+(x & (x - 1)) == 0      /* power of two (x != 0) */
+__builtin_popcount(x)   /* GCC/Clang population count */
 ```
 
 الإزاحة بمقدار `>= width` أو بعدد سالب UB؛ وإزاحة قيمة سالبة لليسار UB. استخدم الأنواع غير المُوقَّعة للبتات. القسمة على صفر UB، و`INT_MIN / -1` يفيض.
@@ -298,11 +298,11 @@ __builtin_popcount(x)   /* عدد البتات، GCC/Clang */
 ```c
 int a[5] = {10, 20, 30, 40, 50};
 int *p = a;          /* &a[0] */
-p + 2 == &a[2];      /* يتقدم بمقدار sizeof(int) */
-*(p + 2) == a[2];    /* p[2] تُعرّف كـ *(p + 2) */
-p[2] == 2[p];        /* تبادلية، قانونية، غير مقروءة */
+p + 2 == &a[2];      /* scaled by sizeof(int) */
+*(p + 2) == a[2];    /* p[2] is defined as *(p + 2) */
+p[2] == 2[p];        /* commutative, legal, unreadable */
 
-int *end = a + 5;    /* واحد بعد الأخير: كوّنه ولا تفكّه */
+int *end = a + 5;    /* one past the last element: form it, never dereference */
 ptrdiff_t n = end - a;   /* 5 */
 ```
 
@@ -323,21 +323,21 @@ ptrdiff_t n = end - a;   /* 5 */
 ```c
 int x = 1, *p = &x, **pp = &p;   /* **pp == 1 */
 int m[3][4];
-int (*row)[4] = m;               /* مؤشر لمصفوفة 4 أعداد */
-int *flat[4];                    /* مصفوفة من 4 مؤشرات */
+int (*row)[4] = m;               /* pointer to array of 4 ints */
+int *flat[4];                    /* array of 4 pointers */
 
 typedef int (*binop)(int, int);
 static int add(int a, int b) { return a + b; }
 static int apply(binop op, int a, int b) { return op(a, b); }
-binop ops[] = { add, apply };    /* مؤشرات دوال في جدول */
+binop ops[] = { add, apply };    /* function pointers in a table */
 ```
 
 `int (*f)(int)` مؤشر لدالة؛ `int *f(int)` دالة تُرجع `int *`. اقرأ التعريف من اليمين لليسار. اسم الدالة يتحول إلى مؤشر؛ `&f` و`f` نفس القيمة. النداء عبر نوع دالة خاطئ UB.
 
 ```c
-const int *p1;        /* مؤشر إلى int ثابت: *p1 = 5 خطأ */
-int *const p2;        /* مؤشر ثابت: p2 = &y خطأ */
-const int *const p3;  /* كلاهما */
+const int *p1;        /* pointer to const int: *p1 = 5 is an error */
+int *const p2;        /* const pointer: p2 = &y is an error */
+const int *const p3;  /* both */
 ```
 
 اقرأ من اليمين: `p3` مؤشر ثابت إلى int ثابت.
@@ -349,13 +349,13 @@ Strict aliasing: المترجم يفترض أن مؤشرات الأنواع ال
 ## 10) المصفوفات والـstructs والـunions وحقول البت
 
 ```c
-int a[5] = {1, 2, 3};              /* الباقي يُصفَّر */
-int b[] = {1, 2, 3};               /* الحجم مستنتج: 3 */
+int a[5] = {1, 2, 3};              /* rest zero-initialized */
+int b[] = {1, 2, 3};               /* size inferred: 3 */
 int c[2][3] = {{1,2,3}, {4,5,6}};
-char grid[3][4] = {"abc", "def"};  /* كل صف يُكمَّل بـNUL */
-size_t n = sizeof a / sizeof a[0]; /* للمصفوفات الحقيقية فقط */
+char grid[3][4] = {"abc", "def"};  /* each row NUL-padded */
+size_t n = sizeof a / sizeof a[0]; /* only for real arrays */
 
-int vla[n];                        /* VLA في C99: على المكدس، اختيارية في C11 */
+int vla[n];                        /* C99 VLA: stack, optional in C11 */
 int *heap = malloc(n * sizeof *heap);
 ```
 
@@ -365,8 +365,8 @@ VLA تعيش على المكدس و`n` الكبيرة تُسقط البرنام�
 struct Point { int x, y; };
 
 struct Point p = { .y = 2, .x = 1 };     /* designated initializer (C99) */
-struct Point q = {0};                    /* كل الأصفار */
-struct Point r = p;                      /* نسخ عضوياً مع الحشو */
+struct Point q = {0};                    /* all zero */
+struct Point r = p;                      /* member-wise copy, padding included */
 struct Point *pp = &p;
 pp->x = 10;                              /* (*pp).x */
 ```
@@ -378,8 +378,8 @@ pp->x = 10;                              /* (*pp).x */
 
 ```c
 union Value { int i; double d; char bytes[8]; };
-union Value u = { .i = 42 };   /* عضو واحد نشط في كل مرة */
-u.d = 3.14;                    /* الآن i غير صالح */
+union Value u = { .i = 42 };   /* one member active at a time */
+u.d = 3.14;                    /* now i is invalid */
 
 enum Kind { K_INT, K_DOUBLE };
 struct Number { enum Kind kind; union { int i; double d; } as; };  /* tagged union */
@@ -391,7 +391,7 @@ struct Number { enum Kind kind; union { int i; double d; } as; };  /* tagged uni
 struct Flags {
     unsigned ready : 1;
     unsigned mode  : 3;   /* 0..7 */
-    unsigned       : 4;   /* حشو بلا اسم */
+    unsigned       : 4;   /* unnamed padding */
     unsigned error : 1;
 };
 ```
@@ -399,7 +399,7 @@ struct Flags {
 ترتيب حقول البت وامتدادها عبر وحدة التخزين يحدده التنفيذ: لا تستخدمها في صيغ الشبكة أو الملفات. لا يمكن أخذ عنوان حقل بت.
 
 ```c
-struct Str { size_t len; char data[]; };   /* flexible array member: آخر عضو */
+struct Str { size_t len; char data[]; };   /* flexible array member: last member */
 
 struct Str *make(const char *s) {
     size_t n = strlen(s);
@@ -420,11 +420,11 @@ Compound literals (C99): `(struct Point){1, 2}` و`(int[]){1,2,3}`. في نطا�
 لا يوجد نوع نص في C: النص مصفوفة `char` منتهية بـ`'\0'`، وطوله يُحسب بالمسح.
 
 ```c
-char a[] = "hello";       /* مصفوفة قابلة للكتابة، 6 بايت */
-char *b = "hello";        /* حرفي: لا تعدّله (UB) */
-const char *c = "hello";  /* النوع الصحيح للحرفي */
-strlen(a);                /* 5، بلا المنهي */
-sizeof a;                 /* 6، معه */
+char a[] = "hello";       /* writable array, 6 bytes */
+char *b = "hello";        /* literal: do NOT modify (UB) */
+const char *c = "hello";  /* correct type for a literal */
+strlen(a);                /* 5, excludes the terminator */
+sizeof a;                 /* 6, includes it */
 ```
 
 | الدالة | الوظيفة | المزلق |
@@ -448,12 +448,12 @@ sizeof a;                 /* 6، معه */
 | `strdup(s)` | حجز ونسخ | POSIX، معياري في C23؛ على المستدعي التحرير |
 
 ```c
-snprintf(dst, sizeof dst, "%s", src);              /* نسخ منتهٍ دائماً */
+snprintf(dst, sizeof dst, "%s", src);              /* copy, always terminated */
 
 size_t used = strlen(dst);
-snprintf(dst + used, sizeof dst - used, "%s", src); /* إلحاق */
+snprintf(dst + used, sizeof dst - used, "%s", src); /* append */
 
-int copy_str(char *dst, size_t cap, const char *src) {  /* فحص صريح */
+int copy_str(char *dst, size_t cap, const char *src) {  /* explicit check */
     size_t n = strlen(src);
     if (n + 1 > cap) return -1;
     memcpy(dst, src, n + 1);
@@ -466,10 +466,10 @@ int copy_str(char *dst, size_t cap, const char *src) {  /* فحص صريح */
 ```c
 char buf[64];
 int n = snprintf(buf, sizeof buf, "%s=%d", key, value);
-if (n < 0) { /* خطأ ترميز */ }
-if ((size_t)n >= sizeof buf) { /* اقتطاع: تحتاج n + 1 بايت */ }
+if (n < 0) { /* encoding error */ }
+if ((size_t)n >= sizeof buf) { /* truncated: need n + 1 bytes */ }
 
-int need = snprintf(NULL, 0, "%d-%s", id, name);   /* تمريرة لحساب الحجم */
+int need = snprintf(NULL, 0, "%d-%s", id, name);   /* sizing pass */
 char *s = malloc((size_t)need + 1);
 if (s) snprintf(s, (size_t)need + 1, "%d-%s", id, name);
 ```
@@ -501,13 +501,13 @@ Unicode: UTF-8 هو المعتاد على Linux؛ `char` تحمل بايتاً،
 ```c
 if (x > 0) { } else if (x == 0) { } else { }
 
-for (int i = 0; i < n; i++) { }   /* التعريف داخل for: C99 */
+for (int i = 0; i < n; i++) { }   /* declaration in for: C99 */
 while (cond) { }
-do { } while (cond);               /* تُنفَّذ مرة على الأقل */
+do { } while (cond);               /* runs at least once */
 
 switch (x) {
     case 1:
-    case 2:          /* سقوط متعمد */
+    case 2:          /* intentional fallthrough */
         f();
         break;
     case 3: { int tmp = 0; break; }
@@ -541,12 +541,12 @@ out: return rc;
 ## 13) الدوال
 
 ```c
-static int add(int a, int b);                  /* نموذج أولي */
-int add(int a, int b) { return a + b; }         /* تعريف */
+static int add(int a, int b);                  /* prototype */
+int add(int a, int b) { return a + b; }         /* definition */
 
 void swap(int *a, int *b) { int t = *a; *a = *b; *b = t; }
 
-void print_all(const int *arr, size_t n);       /* المصفوفة تتحول: مرّر الحجم */
+void print_all(const int *arr, size_t n);       /* array decays: pass the size */
 int *make_array(size_t n);
 ```
 
@@ -584,8 +584,8 @@ int sum(int count, ...) {
 
 ```text
 project/
-├── include/mylib.h      # التعريفات العامة
-├── src/mylib.c          # التعريفات
+├── include/mylib.h      # public declarations
+├── src/mylib.c          # definitions
 ├── src/main.c
 ├── tests/test_mylib.c
 ├── Makefile
@@ -600,8 +600,8 @@ project/
 #define MYLIB_H
 #include <stddef.h>
 
-typedef struct mylib mylib;              /* نوع معتم */
-extern int mylib_debug;                  /* تعريف، يُعرّف في mylib.c */
+typedef struct mylib mylib;              /* opaque type */
+extern int mylib_debug;                  /* declaration, defined in mylib.c */
 mylib *mylib_new(size_t cap);
 void   mylib_free(mylib *m);
 int    mylib_push(mylib *m, int v);
@@ -617,7 +617,7 @@ static inline int mylib_clamp(int v, int lo, int hi) {
 #include "mylib.h"
 #include <stdlib.h>
 
-int mylib_debug = 0;                     /* التعريف الوحيد */
+int mylib_debug = 0;                     /* the one definition */
 struct mylib { size_t len, cap; int *data; };
 
 mylib *mylib_new(size_t cap) {
@@ -661,7 +661,7 @@ void mylib_free(mylib *m) { if (m) { free(m->data); free(m); } }
 | `this` | الوسيط الأول، عادةً `self` أو اسم النوع |
 
 ```c
-/* مقبض معتم: المستدعي لا يرى الـstruct ولا يعرف حجمه */
+/* opaque handle: caller cannot see the struct or its size */
 typedef struct db db;
 db  *db_open(const char *path);
 int  db_get(db *d, const char *key, char *out, size_t cap);
@@ -669,7 +669,7 @@ void db_close(db *d);
 ```
 
 ```c
-/* vtable: تعددية وقت التشغيل */
+/* vtable: runtime polymorphism */
 struct Animal;
 struct AnimalVTable {
     const char *(*name)(const struct Animal *);
@@ -684,11 +684,11 @@ static void describe(const struct Animal *a) {
 ```
 
 ```c
-/* "وراثة" بتضمين الأساس أولاً */
+/* "inheritance" by embedding the base first */
 struct Base { int id; };
 struct Derived { struct Base base; int extra; };
 struct Derived d = { .base = { .id = 1 }, .extra = 2 };
-struct Base *b = (struct Base *)&d;   /* آمن: أول عضو */
+struct Base *b = (struct Base *)&d;   /* safe: first member */
 ```
 
 لأن الأساس أولاً، يمكن تحويل `Base *` عائداً إلى `Derived *` — نمط `container_of` الشهير في نواة Linux:
@@ -709,7 +709,7 @@ struct Base *b = (struct Base *)&d;   /* آمن: أول عضو */
 
 static int cmp_int(const void *a, const void *b) {
     int x = *(const int *)a, y = *(const int *)b;
-    return (x > y) - (x < y);        /* لا `x - y`: فيض */
+    return (x > y) - (x < y);        /* never `x - y`: overflow */
 }
 
 int main(void) {
@@ -723,7 +723,7 @@ int main(void) {
 ```
 
 ```c
-/* _Generic: توزيع وقت الترجمة؛ كل فرع تعبير صالح */
+/* _Generic: compile-time dispatch; each branch is a valid expression */
 #define type_name(x) _Generic((x), \
     _Bool: "bool", char: "char", int: "int", unsigned: "unsigned", \
     long: "long", long long: "long long", float: "float", double: "double", \
@@ -776,7 +776,7 @@ if (fd < 0) {
 4. لا تتجاهل قيمة إرجاع: glibc تعلّم `read` و`write` و`system` بـ`warn_unused_result` (`-Wunused-result`).
 
 ```c
-/* سلم تنظيف: مخرج واحد، بترتيب عكسي للاكتساب */
+/* cleanup ladder: single exit, reverse order of acquisition */
 int process(const char *path) {
     int rc = -1;
     FILE *f = NULL;
@@ -802,11 +802,11 @@ done:
 static jmp_buf jump;
 
 static void deep(int n) {
-    if (n == 0) longjmp(jump, 42);   /* يفك المكدس بلا تنظيف */
+    if (n == 0) longjmp(jump, 42);   /* unwinds the stack, runs no cleanup */
     deep(n - 1);
 }
 int main(void) {
-    int code = setjmp(jump);          /* 0 أولاً، 42 بعد longjmp */
+    int code = setjmp(jump);          /* 0 first, 42 after longjmp */
     if (code == 0) deep(3);
     else printf("recovered: %d\n", code);
     return 0;
@@ -817,9 +817,9 @@ int main(void) {
 
 ```c
 #include <assert.h>
-assert(p != NULL);                                   /* وقت التشغيل، تختفي مع NDEBUG */
-_Static_assert(sizeof(int) == 4, "need 32-bit int");  /* C11، وقت الترجمة */
-static_assert(sizeof(void *) == 8, "need 64-bit");    /* صيغة C23 */
+assert(p != NULL);                                   /* runtime, removed by NDEBUG */
+_Static_assert(sizeof(int) == 4, "need 32-bit int");  /* C11, compile time */
+static_assert(sizeof(void *) == 8, "need 64-bit");    /* C23 spelling */
 ```
 
 `assert` يجب ألا تحمل آثاراً جانبية: مع `-DNDEBUG` يختفي التعبير كلياً. استخدم `_Static_assert` لافتراضات التخطيط و`assert` لأخطاء المبرمج لا لمدخلات المستخدم.
@@ -862,16 +862,16 @@ static_assert(sizeof(void *) == 8, "need 64-bit");    /* صيغة C23 */
 | `posix_memalign(&p, align, n)` | كتلة محاذاة (POSIX) | تعيد رمز خطأ لا `errno` |
 
 ```c
-int *a = malloc(n * sizeof *a);        /* sizeof *a وليس sizeof(int) */
+int *a = malloc(n * sizeof *a);        /* sizeof *a, never sizeof(int) */
 if (!a) return -1;
-memset(a, 0, n * sizeof *a);           /* أو calloc(n, sizeof *a) */
+memset(a, 0, n * sizeof *a);           /* or calloc(n, sizeof *a) */
 free(a);
 a = NULL;
 
-if (n > SIZE_MAX / sizeof *a) return -1;   /* فحص الفيض قبل الحجز */
+if (n > SIZE_MAX / sizeof *a) return -1;   /* overflow check before allocating */
 
-void *tmp = realloc(p, new_size);          /* لا p = realloc(p, ...) */
-if (!tmp) { free(p); return -1; }           /* p ما زال صالحاً عند الفشل */
+void *tmp = realloc(p, new_size);          /* never p = realloc(p, ...) */
+if (!tmp) { free(p); return -1; }           /* p is still valid on failure */
 p = tmp;
 ```
 
@@ -888,7 +888,7 @@ struct Pool { unsigned char *base; size_t chunk, used, count; void *free_list; }
 void *pool_alloc(struct Pool *p) {
     if (p->free_list) {
         void *node = p->free_list;
-        p->free_list = *(void **)node;   /* الكلمة الأولى تحمل المؤشر التالي */
+        p->free_list = *(void **)node;   /* first word holds the next pointer */
         return node;
     }
     if (p->used == p->count) return NULL;
@@ -926,8 +926,8 @@ valgrind --leak-check=full --track-origins=yes ./app
 
 printf("int=%d hex=%#x str=%s ptr=%p\n", 42, 42, "hi", (void *)&x);
 fprintf(stderr, "error: %s\n", msg);
-int n = snprintf(buf, sizeof buf, "%zu", len);   /* لا sprintf أبداً */
-puts("line");                                     /* يضيف '\n' */
+int n = snprintf(buf, sizeof buf, "%zu", len);   /* never sprintf */
+puts("line");                                     /* adds '\n' */
 fputs("no newline", stdout);
 putchar('\n');
 ```
@@ -946,28 +946,28 @@ putchar('\n');
 
 ```c
 char line[256];
-while (fgets(line, sizeof line, stdin)) {   /* يحتفظ بـ'\n' إن اتسع */
+while (fgets(line, sizeof line, stdin)) {   /* keeps '\n' if it fits */
     line[strcspn(line, "\n")] = '\0';
     puts(line);
 }
 int x;
-if (scanf("%d", &x) != 1) { /* خطأ إدخال */ }
+if (scanf("%d", &x) != 1) { /* input error */ }
 
 errno = 0;
 char *end;
 long v = strtol(s, &end, 10);
-if (end == s || *end != '\0' || errno == ERANGE) { /* غير صالح */ }
+if (end == s || *end != '\0' || errno == ERANGE) { /* invalid */ }
 ```
 
 مزالق `scanf`: تعيد عدد الإسنادات (أو `EOF`)؛ `%s` بلا حد عرض (استخدم `%255s`)؛ `%c` لا تتخطى الفراغات (استخدم `" %c"`)؛ والتحويل الفاشل يترك المدخل في المخزن. `fgets` مع `strtol`/`strtod` أكثر متانة.
 
 ```c
-size_t n = fread(buf, 1, sizeof buf, f);   /* العناصر المقروءة؛ أقل عند النهاية/الخطأ */
-if (n < sizeof buf && ferror(f)) { /* خطأ حقيقي */ }
+size_t n = fread(buf, 1, sizeof buf, f);   /* items read; short at EOF/error */
+if (n < sizeof buf && ferror(f)) { /* real error */ }
 fwrite(buf, 1, n, f);
-fflush(f);                                  /* تفريغ مخزن المستخدم */
+fflush(f);                                  /* flush the userspace buffer */
 fseek(f, 0, SEEK_END);
-long size = ftell(f);                       /* fseeko/ftello لما فوق 2 GB */
+long size = ftell(f);                       /* fseeko/ftello beyond 2 GB */
 rewind(f);
 ```
 
@@ -986,7 +986,7 @@ char buf[4096];
 ssize_t n;
 while ((n = read(fd, buf, sizeof buf)) > 0) {
     ssize_t off = 0;
-    while (off < n) {                          /* الكتابة قد تكون قصيرة */
+    while (off < n) {                          /* write may be short */
         ssize_t w = write(STDOUT_FILENO, buf + off, (size_t)(n - off));
         if (w < 0) { if (errno == EINTR) continue; perror("write"); close(fd); return -1; }
         off += w;
@@ -1017,9 +1017,9 @@ if (stat(path, &st) == -1) { perror("stat"); }
 if (S_ISREG(st.st_mode)) printf("file %lld bytes\n", (long long)st.st_size);
 if (S_ISDIR(st.st_mode)) printf("directory\n");
 
-mkdir("out", 0755);   /* EEXIST إن وُجد */
-unlink("file");       /* حذف ملف */
-rmdir("dir");         /* حذف مجلد فارغ */
+mkdir("out", 0755);   /* EEXIST if it exists */
+unlink("file");       /* remove a file */
+rmdir("dir");         /* remove an empty directory */
 rename("a", "b");
 chmod("file", 0644);
 ```
@@ -1046,7 +1046,7 @@ struct stat st;
 fstat(fd, &st);
 char *p = mmap(NULL, (size_t)st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
 if (p == MAP_FAILED) { perror("mmap"); close(fd); return 1; }
-/* p[0] .. p[st.st_size - 1] صالحة */
+/* p[0] .. p[st.st_size - 1] are valid */
 munmap(p, (size_t)st.st_size);
 close(fd);
 ```
@@ -1061,9 +1061,9 @@ close(fd);
 
 pid_t pid = fork();
 if (pid < 0) { perror("fork"); return 1; }
-if (pid == 0) {                         /* الابن */
+if (pid == 0) {                         /* child */
     execlp("ls", "ls", "-l", (char *)NULL);
-    _exit(127);                         /* فشل exec */
+    _exit(127);                         /* exec failed */
 }
 int status;
 if (waitpid(pid, &status, 0) < 0) { perror("waitpid"); }
@@ -1081,13 +1081,13 @@ if (WIFSIGNALED(status)) printf("signal %d\n", WTERMSIG(status));
 int fds[2];
 if (pipe(fds) == -1) { perror("pipe"); return 1; }
 if (fork() == 0) {
-    close(fds[0]);                     /* الابن: طرف القراءة غير مستخدم */
-    dup2(fds[1], STDOUT_FILENO);       /* stdout -> الأنبوب */
+    close(fds[0]);                     /* child: read end unused */
+    dup2(fds[1], STDOUT_FILENO);       /* stdout -> pipe */
     close(fds[1]);
     execlp("ls", "ls", (char *)NULL);
     _exit(127);
 }
-close(fds[1]);                          /* الأب: طرف الكتابة غير مستخدم */
+close(fds[1]);                          /* parent: write end unused */
 char buf[4096];
 ssize_t n;
 while ((n = read(fds[0], buf, sizeof buf)) > 0) fwrite(buf, 1, (size_t)n, stdout);
@@ -1103,15 +1103,15 @@ static volatile sig_atomic_t stop = 0;
 
 static void on_sigint(int sig) {
     (void)sig;
-    stop = 1;                 /* فقط عمل آمن للإشارات هنا */
+    stop = 1;                 /* only async-signal-safe work here */
 }
 int main(void) {
     struct sigaction sa = {0};
     sa.sa_handler = on_sigint;
     sigemptyset(&sa.sa_mask);
-    sa.sa_flags = SA_RESTART;         /* إعادة تشغيل نداءات النظام المقاطعة */
+    sa.sa_flags = SA_RESTART;         /* restart interrupted syscalls */
     sigaction(SIGINT, &sa, NULL);
-    while (!stop) { /* عمل */ }
+    while (!stop) { /* work */ }
     return 0;
 }
 ```
@@ -1146,17 +1146,17 @@ int main(void) {
 
 ```c
 mtx_t m;
-mtx_init(&m, mtx_plain);        /* أو mtx_recursive */
+mtx_init(&m, mtx_plain);        /* or mtx_recursive */
 mtx_lock(&m);
-/* القسم الحرج */
+/* critical section */
 mtx_unlock(&m);
 mtx_destroy(&m);
 
 cnd_t cv;
 cnd_init(&cv);
-while (!ready) cnd_wait(&cv, &m);   /* كرّر دائماً: استيقاظات كاذبة */
-cnd_signal(&cv);                     /* أيقظ واحداً */
-cnd_broadcast(&cv);                  /* أيقظ الكل */
+while (!ready) cnd_wait(&cv, &m);   /* always loop: spurious wakeups */
+cnd_signal(&cv);                     /* wake one */
+cnd_broadcast(&cv);                  /* wake all */
 cnd_destroy(&cv);
 ```
 
@@ -1196,7 +1196,7 @@ atomic_exchange(&ai, 2);
 atomic_fetch_add(&ai, 1);
 
 int expected = 2;
-if (atomic_compare_exchange_strong(&ai, &expected, 3)) { /* تم التبديل */ }
+if (atomic_compare_exchange_strong(&ai, &expected, 3)) { /* swapped */ }
 ```
 
 | الترتيب | الضمانات | الاستخدام |
@@ -1229,7 +1229,7 @@ if (atomic_compare_exchange_strong(&ai, &expected, 3)) { /* تم التبديل 
 
 int tcp_connect(const char *host, const char *port) {
     struct addrinfo hints = {0}, *res, *rp;
-    hints.ai_family = AF_UNSPEC;        /* IPv4 أو IPv6 */
+    hints.ai_family = AF_UNSPEC;        /* IPv4 or IPv6 */
     hints.ai_socktype = SOCK_STREAM;
     if (getaddrinfo(host, port, &hints, &res) != 0) return -1;
 
@@ -1290,14 +1290,14 @@ for (;;) {
 ```c
 #include <time.h>
 time_t now = time(NULL);
-struct tm *lt = localtime(&now);       /* تخزين ساكن: انسخه */
+struct tm *lt = localtime(&now);       /* static storage: copy it */
 char buf[32];
 strftime(buf, sizeof buf, "%Y-%m-%d %H:%M:%S", lt);
 
 struct timespec ts;
-clock_gettime(CLOCK_MONOTONIC, &ts);   /* POSIX: قياس الفواصل */
+clock_gettime(CLOCK_MONOTONIC, &ts);   /* POSIX: measure intervals */
 double secs = (double)ts.tv_sec + (double)ts.tv_nsec / 1e9;
-timespec_get(&ts, TIME_UTC);           /* ساعة الجدار في C11 */
+timespec_get(&ts, TIME_UTC);           /* C11 wall clock */
 ```
 
 `time_t` ثوانٍ منذ عصر Unix؛ و`clock()` تقيس زمن المعالج. `localtime`/`gmtime`/`strftime` غير آمنة للخيوط (POSIX تضيف `_r`). `CLOCK_MONOTONIC` لا تقفز — استخدمها للمهلات والقياسات. `nanosleep` (POSIX) أو `thrd_sleep` (C11) للنوم دون الثانية.
@@ -1305,17 +1305,17 @@ timespec_get(&ts, TIME_UTC);           /* ساعة الجدار في C11 */
 ```c
 #include <math.h>
 double r = sqrt(2.0), p = pow(2.0, 10.0);
-double h = hypot(3.0, 4.0);        /* 5.0، آمنة من الفيض */
+double h = hypot(3.0, 4.0);        /* 5.0, overflow-safe */
 double m = fmod(7.0, 3.0);         /* 1.0 */
-int    e = (int)lround(2.5);       /* 3: تقريب نصف بعيداً عن الصفر */
+int    e = (int)lround(2.5);       /* 3: round half away from zero */
 ```
 
 اربط بـ`-lm` على Linux. `isnan`، `isinf`، `isfinite`، `signbit`؛ و`NAN`، `INFINITY`، `HUGE_VAL`. لا تقارن العوائم بـ`==`؛ استخدم `fabs(a - b) <= 1e-9 * fmax(1.0, fmax(fabs(a), fabs(b)))`.
 
 ```c
 #include <stdlib.h>
-srand((unsigned)time(NULL));      /* بذّر مرة واحدة */
-int r = rand() % 100;             /* جودة ضعيفة وانحياز */
+srand((unsigned)time(NULL));      /* seed once */
+int r = rand() % 100;             /* poor quality and biased */
 ```
 
 `rand()` غير آمنة للخيوط، غير تعمية، وقد يكون `RAND_MAX` 32767 فقط. استخدم `random()`/`srandom()` (POSIX)، `arc4random()` (BSD، glibc 2.36+)، أو مكتبة PRNG (xoshiro، PCG). للأمان استخدم `getrandom()` أو `/dev/urandom`. العشوائية المحدودة بلا انحياز = أخذ العينات بالرفض: اسحب `r`، ارفض `r >= RAND_MAX - RAND_MAX % n`، ثم `r % n`.
@@ -1323,9 +1323,9 @@ int r = rand() % 100;             /* جودة ضعيفة وانحياز */
 التعمية: لا دالة تعمية في المكتبة المعيارية. OpenSSL `SHA256(data, len, out)` أو `EVP_*` للتدفق؛ libsodium `crypto_generichash` (BLAKE2b). Hex: حلقة بـ`"0123456789abcdef"` أو `snprintf("%02x", byte)`. Base64: OpenSSL `EVP_EncodeBlock` أو جدول 3→4 بايت. كلمات المرور: لا تعمية عادية — Argon2 (libargon2) أو scrypt أو bcrypt. ترتيب البايتات: `htons`/`htonl` للشبكة؛ اكشفه بـ`__BYTE_ORDER__`.
 
 ```c
-char *home = getenv("HOME");            /* NULL إن لم تُضبط؛ لا تحررها */
-setenv("MODE", "test", 1);              /* POSIX؛ overwrite = 1 */
-extern char **environ;                  /* البيئة كاملة */
+char *home = getenv("HOME");            /* NULL if unset; do not free */
+setenv("MODE", "test", 1);              /* POSIX; overwrite = 1 */
+extern char **environ;                  /* the whole environment */
 ```
 
 `getopt` (POSIX) يحلل الأعلام: `while ((c = getopt(argc, argv, "vo:")) != -1)` مع `optind` و`optarg` و`opterr`؛ و`getopt_long` يضيف `--long`. رموز الخروج: `0` نجاح، `1` خطأ عام، `2` خطأ استخدام، `126` غير قابل للتنفيذ، `127` غير موجود، `128 + N` قُتل بالإشارة N. استخدم `EXIT_SUCCESS`/`EXIT_FAILURE` في C.
@@ -1420,8 +1420,8 @@ genhtml coverage.info --output-directory out
 تحذيرات إضافية: `-Wshadow -Wconversion -Wsign-conversion -Wcast-qual -Wstrict-prototypes -Wmissing-prototypes -Wformat=2 -Wundef -Wdouble-promotion`.
 
 ```bash
-cc -std=c17 -O2 -fPIC -c foo.c bar.c            # ملفات كائن
-ar rcs libfoo.a foo.o bar.o                     # مكتبة ساكنة
+cc -std=c17 -O2 -fPIC -c foo.c bar.c            # objects
+ar rcs libfoo.a foo.o bar.o                     # static library
 cc main.o -L. -lfoo -o app
 
 cc -shared -fPIC -Wl,-soname,libfoo.so.1 -o libfoo.so.1.0 foo.o bar.o
@@ -1511,22 +1511,22 @@ gdb ./main core
 تفريغات النواة: `ulimit -c unlimited` ثم `gdb ./app core` و`bt`. المسار في `/proc/sys/kernel/core_pattern`؛ وsystemd-coredump يخزنها في `/var/lib/systemd/coredump` (`coredumpctl gdb`).
 
 ```bash
-strace -f -e trace=openat,read,write ./app     # نداءات النظام
-ltrace ./app                                    # نداءات المكتبات
-objdump -d -M intel ./app                       # التفكيك
-readelf -h -S -s -d ./app                       # ترويسات ELF والأقسام والرموز
-nm ./app                                        # جدول الرموز
-ldd ./app                                       # اعتماديات المكتبات المشتركة
-size ./app                                      # أحجام text/data/bss
+strace -f -e trace=openat,read,write ./app     # system calls
+ltrace ./app                                    # library calls
+objdump -d -M intel ./app                       # disassembly
+readelf -h -S -s -d ./app                       # ELF headers, sections, symbols, dynamic
+nm ./app                                        # symbol table
+ldd ./app                                       # shared-library dependencies
+size ./app                                      # text/data/bss sizes
 file ./app; strings ./app | head
-addr2line -e ./app -f 0x401136                  # عنوان -> ملف:سطر
+addr2line -e ./app -f 0x401136                  # address -> file:line
 ```
 
 ```bash
-perf record -g ./app && perf report             # محلل بالعينة
-perf stat ./app                                 # عدادات وإخفاقات ذاكرة مؤقتة
+perf record -g ./app && perf report             # sampling profiler
+perf stat ./app                                 # counters, cache misses
 valgrind --tool=callgrind ./app && callgrind_annotate callgrind.out.*
-gprof ./app gmon.out                            # يتطلب -pg
+gprof ./app gmon.out                            # requires -pg
 clang-tidy src/*.c -- -std=c17 -Iinclude
 cppcheck --enable=all --suppress=missingIncludeSystem src
 scan-build --use-cc=clang make
@@ -1609,14 +1609,14 @@ Sanitizers أعلى قيمة: `-fsanitize=address` (فيض الحدود، UAF، 
 ## 33) ملحق الأوامر
 
 ```bash
-# ترجمة وتشغيل
+# build and run
 cc -std=c17 -Wall -Wextra -Wpedantic -O2 -g main.c -o main && ./main
-cc -std=c17 -E main.c            # معالجة أولية
-cc -std=c17 -S main.c            # تجميع
-cc -std=c17 -c main.c            # ملف كائن
-cc -std=c17 -fsyntax-only main.c # تحليل فقط
+cc -std=c17 -E main.c            # preprocess
+cc -std=c17 -S main.c            # assembly
+cc -std=c17 -c main.c            # object file
+cc -std=c17 -fsyntax-only main.c # parse only
 
-# تشخيص
+# diagnostics
 cc -fanalyzer -c main.c
 clang-tidy main.c -- -std=c17
 cppcheck --enable=all main.c
@@ -1627,30 +1627,30 @@ cc -fsanitize=address,undefined -g main.c -o main
 cc -fsanitize=thread -g main.c -o main
 cc -fsanitize=memory -g main.c -o main
 
-# أدوات الذاكرة
+# memory tools
 valgrind --leak-check=full --track-origins=yes ./main
 valgrind --tool=callgrind ./main
 
-# تنقيح
+# debugging
 gdb ./main
 gdb -p $(pidof main)
 coredumpctl gdb
 
-# فحص الملفات التنفيذية
+# inspecting executables
 file main; ldd main; nm main; readelf -d main; objdump -d main
 strace -f ./main; ltrace ./main
 
-# المكتبات
+# libraries
 ar rcs libfoo.a foo.o
 cc -shared -fPIC -o libfoo.so foo.o
 pkg-config --cflags --libs libcurl
 
-# أنظمة البناء
+# build systems
 make -j$(nproc)
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j
 meson setup build && meson compile -C build && meson test -C build
 
-# التغطية والتحليل
+# coverage and analysis
 cc --coverage -g main.c -o main && ./main && gcov main.c
 perf record -g ./main && perf report
 ```

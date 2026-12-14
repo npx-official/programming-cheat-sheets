@@ -1846,6 +1846,292 @@ client := &http.Client{Transport: &http.Transport{
 - `InsecureSkipVerify: true` disables certificate verification — never in production.
 - Set `MinVersion` to TLS 1.2+ and let Go choose cipher suites.
 
-<!-- PART4 -->
+## 22) Testing, benchmarking, fuzzing, coverage
+
+```go
+// math_test.go — table-driven tests with subtests
+package main
+
+import "testing"
+
+func TestAdd(t *testing.T) {
+    tests := []struct {
+        name string
+        a, b int
+        want int
+    }{
+        {"positive", 1, 2, 3},
+        {"zero", 0, 0, 0},
+        {"negative", -1, 1, 0},
+    }
+    for _, tt := range tests {
+        t.Run(tt.name, func(t *testing.T) {
+            t.Parallel()
+            if got := add(tt.a, tt.b); got != tt.want {
+                t.Fatalf("add(%d,%d) = %d, want %d", tt.a, tt.b, got, tt.want)
+            }
+        })
+    }
+}
+
+func helperRand(t *testing.T) int {
+    t.Helper() // reported line = caller, not helper
+    return 42
+}
+```
+
+```go
+// benchmarks: go test -bench=. -benchmem
+func BenchmarkAdd(b *testing.B) {
+    for i := 0; i < b.N; i++ {
+        add(1, 2)
+    }
+}
+
+func BenchmarkParse(b *testing.B) {
+    b.ReportAllocs()
+    for i := 0; i < b.N; i++ {
+        b.ResetTimer()
+        parse("42")
+    }
+}
+
+// fuzzing: go test -fuzz=FuzzParse -fuzztime=30s
+func FuzzParse(f *testing.F) {
+    f.Add("42")
+    f.Add("-7")
+    f.Fuzz(func(t *testing.T, s string) {
+        _, err := parse(s)
+        if err == nil {
+            if _, err2 := parse(s); err2 != nil {
+                t.Fatal("second parse failed")
+            }
+        }
+    })
+}
+
+// examples double as docs and tests (// Output: must match)
+func ExampleAdd() {
+    println(add(1, 2))
+    // Output: 3
+}
+```
+
+```bash
+go test ./...                          # all packages
+go test -run TestAdd -v ./pkg          # one test, verbose
+go test -race ./...                    # data race detector
+go test -count=3 ./pkg                 # run 3 times (cache-busting/smoke)
+go test -cover ./...
+go test -coverprofile=cover.out ./...
+go tool cover -func=cover.out          # per-function coverage
+go tool cover -html=cover.out          # browser report
+go vet ./...
+```
+
+- Golden files: store expected output under `testdata/` and compare with `-update` custom flags.
+- `testing/fstest.MapFS` and `net/http/httptest` cover filesystem/HTTP code without real I/O.
+- External assertion libraries exist, but stdlib `t.Fatal*`/`t.Error*` suffice for most suites.
+
+## 23) Build, deployment, performance
+
+```bash
+go build -o app .                                   # binary
+go build -ldflags="-s -w" -trimpath -o app .        # smaller, reproducible
+CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -o app-arm64 .
+go install example.com/cmd/app@latest
+```
+
+```go
+// build tags (top of file, blank line after)
+//
+//go:build linux && amd64
+
+//go:generate stringer -type=Status
+
+import "runtime/debug"
+
+info, _ := debug.ReadBuildInfo()
+println(info.Main.Version) // module version when built as module
+```
+
+Performance checklist:
+
+- Escape analysis: `go build -gcflags='-m -m'` shows heap escapes; reduce boxing large values into interfaces when hot.
+- Preallocate: `make([]T, 0, n)`, `make(map[K]V, n)` in known-size loops; `strings.Builder` with `Grow`.
+- Prefer value receivers for small structs; pointer receivers only when mutating or large.
+- `sync.Pool` for reusable buffers — objects may be dropped anytime; never store correctness state in pools.
+- Profile before optimizing (Section 24); micro-optimizations without data usually hurt readability for nothing.
+
+## 24) Debugging and profiling
+
+```bash
+dlv debug ./...                       # Delve debugger
+dlv attach <pid>
+go install github.com/go-delve/delve/cmd/dlv@latest
+```
+
+```text
+(dlv) break main.main
+(dlv) continue
+(dlv) next          # step over
+(dlv) step          # step into
+(dlv) print x
+(dlv) stack         # goroutine stacks
+(dlv) goroutines
+```
+
+```go
+import _ "net/http/pprof"  // exposes /debug/pprof/* on the default mux (dev only!)
+
+import "runtime/pprof"
+f, _ := os.Create("cpu.prof")
+pprof.StartCPUProfile(f)
+defer pprof.StopCPUProfile()
+```
+
+```bash
+go test -cpuprofile=cpu.prof -memprofile=mem.prof -bench=.
+go tool pprof cpu.prof            # top, list, web commands inside
+go tool pprof -http=:8080 cpu.prof
+curl localhost:6060/debug/pprof/goroutine?debug=2   # all goroutine stacks
+go tool trace trace.out           # execution trace viewer
+GODEBUG=gctrace=1 ./app           # GC diagnostics on stderr
+```
+
+- `go build -race` instrumentation is slow — profiling/debugging aid, not production default.
+- Keep `net/http/pprof` off public servers: it leaks stacks/heap and can be abused for DoS.
+
+## 25) Security
+
+| Risk | Defense |
+|---|---|
+| SQL injection | parameterized queries; never concatenate SQL strings |
+| XSS | `html/template` (auto-escaping); `text/template` only for non-HTML output |
+| Weak randomness for tokens | `crypto/rand`; reserve `math/rand` for non-security simulation |
+| Timing attacks on secrets | `crypto/subtle.ConstantTimeCompare`, HMAC-SHA256 for MACs |
+| Broken TLS | `MinVersion: tls.VersionTLS12`, verify certificates (no `InsecureSkipVerify`) |
+| SSRF | allowlist hosts/schemes, timeouts, block private ranges when fetching URLs |
+| Path traversal (archives/uploads) | clean paths, reject `..`, write under a fixed root with `0600` files |
+| Secret leakage | env vars / secret managers; never commit credentials; `govulncheck` in CI |
+
+```bash
+go install golang.org/x/vuln/cmd/govulncheck@latest
+govulncheck ./...        # scan module + stdlib for known vulnerabilities
+staticcheck ./...        # extra vet-class checks (third-party)
+golangci-lint run        # aggregated linters (third-party)
+```
+
+```go
+import (
+    "crypto/aes"
+    "crypto/cipher"
+    "crypto/rand"
+    "crypto/sha256"
+)
+
+sum := sha256.Sum256(data)          // integrity/fingerprints, not password storage
+key := make([]byte, 32)
+rand.Read(key)                       // crypto/rand
+block, _ := aes.NewCipher(key)
+gcm, _ := cipher.NewGCM(block)     // authenticated encryption (AEAD)
+```
+
+## 26) Common pitfalls, idioms, standard library tour, timeline
+
+### Pitfalls
+
+| Pitfall | Fix |
+|---|---|
+| Loop variable capture (pre-1.22 semantics) | Go 1.22+ gives per-iteration variables; older code: pass `i` as parameter or copy inside |
+| Writing to a `nil` map | `make(map[K]V)` before first write (reads are fine) |
+| Slice aliasing through `append` | shared backing arrays surprise; copy when independence matters |
+| `defer` in long loops | defers run at function exit — extract a helper or close explicitly |
+| Goroutine leaks | every goroutine needs a stop path: `ctx.Done()`, closed channel, waitgroup |
+| Typed-`nil` interface ≠ `nil` | `var e *MyError; var err error = e` — `err != nil` is true |
+| Ignored errors | check immediately; wrap with context (`%w`) |
+| `time.After` in hot loop | reuse `time.Timer` with `Reset` |
+| Huge range copies | `for _, v := range` copies values; use index/pointer for large structs |
+| Forgetting response body close | `defer resp.Body.Close()` after every request |
+
+### Idioms
+
+- Accept interfaces, return structs; keep interfaces small and defined by the consumer.
+- Make the zero value useful (e.g. `sync.Pool`, `bytes.Buffer`).
+- Errors are values: return them, wrap with context, compare with `errors.Is/As`.
+- `gofmt` is law — run it, commit the result.
+
+### Standard library tour (beyond earlier sections)
+
+| Package | Highlights |
+|---|---|
+| `slices`, `maps`, `cmp` (1.21+) | generic `Contains`, `Sort`, `Clone`, `Keys/Values` |
+| `min`, `max`, `clear` builtins (1.21+) | scalar helpers without imports |
+| `log/slog` (1.21+) | structured logging, levels, handlers |
+| `io/fs`, `testing/fstest` | filesystem abstraction, in-memory FS for tests |
+| `embed` | embed files/directories into the binary |
+| `container/heap`, `container/list` | priority queues, lists |
+| `crypto/*` | sha256/sha512, hmac, aes, tls, x509 |
+| `net/http` | client/server, routing (1.22 enhanced `ServeMux` patterns), middleware |
+| `flag`, `os/exec`, `os/signal` | CLI flags, subprocesses, signal handling |
+| `encoding/json` | marshal/unmarshal, `Decoder` streaming |
+| `math/big` | arbitrary-precision integers/decimals |
+| `runtime`, `runtime/debug`, `runtime/trace` | GC control, build info, traces |
+
+### Version timeline (selected)
+
+| Release | Highlights |
+|---|---|
+| 1.18 | generics (type parameters) |
+| 1.20 | `errors.Join`, comparable chip/optimization improvements |
+| 1.21 | `slices`/`maps`/`cmp`, `log/slog`, builtins `min`/`max`/`clear`, PGO profile-guided optimization (experimental toolchain support) |
+| 1.22 | per-iteration loop variables, `range` over integers, enhanced `ServeMux` routing patterns |
+| 1.23 | `range`-over-function iterators (`iter.Seq`), unique package |
+| 1.24 | generic type aliases, `os.Root` secure file access, Swiss-table maps |
+
+## 27) Command appendix
+
+```bash
+# toolchain & modules
+go version
+go env
+go mod init example.com/app
+go mod tidy
+go mod why example.com/dep
+go get example.com/dep@v1.2.3
+go install example.com/cmd/tool@latest
+go work init ./mod-a ./mod-b
+
+# build & run
+go run .
+go build -o app .
+go build -race -o app-race .
+CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -o app.exe .
+
+# quality
+gofmt -w .
+go vet ./...
+go test ./... -race -cover
+staticcheck ./...
+golangci-lint run
+govulncheck ./...
+
+# docs & inspection
+go doc fmt.Println
+go doc -all ./pkg
+go list -m all
+go list -f '{{.Dir}}' example.com/dep
+```
+
+## 28) Official resources
+
+- Documentation home: https://go.dev/doc/
+- Language specification: https://go.dev/ref/spec
+- Package documentation: https://pkg.go.dev/
+- Effective Go: https://go.dev/doc/effective_go
+- Go blog: https://go.dev/blog/
+- Standard library reference: https://go.dev/pkg/
+- Command documentation: `go help`, `go help build`, `go help test`
+
 
 

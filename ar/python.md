@@ -456,4 +456,837 @@ a = array("i", [1, 2, 3])   # typecodes: b B h H i I l L q Q f d
 
 > `list` للتسلسلات المرتبة، `dict` للبحث، `set` للعضوية/إزالة التكرار، `deque` للطوابير، `heapq` للأولوية، `array`/NumPy للبيانات الرقمية الكثيفة.
 
-<!-- PART2 -->
+## 10) التحكم في التدفق ومطابقة الأنماط
+
+```python
+if score >= 90:
+    grade = "A"
+elif score >= 50:
+    grade = "B"
+else:
+    grade = "C"
+
+# while with else: else runs if no break
+n = 0
+while n < 3:
+    n += 1
+else:
+    print("done", n)
+
+for i, ch in enumerate("abc"):
+    if ch == "b":
+        continue
+    print(i, ch)
+```
+
+### match / case (مطابقة الأنماط، 3.10+)
+
+```python
+def describe(cmd):
+    match cmd:
+        case ["quit"]:
+            return "exit"
+        case ["go", direction]:
+            return f"moving {direction}"
+        case {"text": t, "lang": "ar"}:
+            return f"arabic: {t}"
+        case Point(x=0, y=0):
+            return "origin"
+        case [first, *rest] if first > 0:
+            return f"positive head: {first}, rest={rest}"
+        case _:
+            return "unknown"
+
+class Point:
+    def __init__(self, x, y):
+        self.x, self.y = x, y
+
+# common patterns: literal, capture, sequence, mapping, class, OR with |, if guard
+```
+
+- `case _` هو البديل الافتراضي؛ المطابقة تسلسلية ومن أعلى إلى أسفل.
+- الأنماط لا تُقيّم تسلسلياً مثل if/elif بترتيبنا فقط — المترجم يفحص الشمول (exhaustiveness) جزئياً.
+
+## 11) الدوال والديكوريتور
+
+```python
+def add(a, b=0, /, scale=1, *, verbose=False):
+    # a, b positional-only (/), scale normal, verbose keyword-only (*)
+    result = (a + b) * scale
+    if verbose:
+        print(result)
+    return result
+
+def collect(*args, **kwargs):
+    return args, kwargs
+
+# defaults are evaluated once at definition time - avoid [] and {}
+def append_item(x, box=None):
+    if box is None:
+        box = []
+    box.append(x)
+    return box
+
+# closure with nonlocal
+def counter():
+    n = 0
+    def inc():
+        nonlocal n
+        n += 1
+        return n
+    return inc
+
+next_id = counter()
+next_id()  # 1
+```
+
+### الديكوريتور (decorator)
+
+```python
+import functools
+
+def logged(fn):
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        print(f"call {fn.__name__} args={args}")
+        return fn(*args, **kwargs)
+    return wrapper
+
+def retry(times=3):
+    def deco(fn):
+        @functools.wraps(fn)
+        def inner(*args, **kwargs):
+            for attempt in range(times):
+                try:
+                    return fn(*args, **kwargs)
+                except ValueError:
+                    if attempt == times - 1:
+                        raise
+        return inner
+    return deco
+
+@logged
+@retry(times=2)
+def fetch(url):
+    ...
+```
+
+| الأداة | الاستخدام |
+|---|---|
+| `functools.lru_cache` | تخزين نتائج دالة (memoization) |
+| `functools.cache` | نفسها بلا حد (3.9+) |
+| `functools.partial` | تثبيت وسائط جزئياً |
+| `functools.reduce` | طي تسلسل إلى قيمة |
+| `map/filter/sorted(key=)` | دوال عالية الرتبة مدمجة |
+
+## 12) التلميحات النوعية (Type Hints) بعمق
+
+```python
+from typing import Any, Protocol, TypeVar, TypedDict, Literal, Generic
+
+def total(xs: list[int]) -> int:          # built-in generics (3.9+)
+    return sum(xs)
+
+def find(name: str) -> int | None:        # union with | (3.10+)
+    return None
+
+def first(xs: list[T]) -> T | None: ...   # see TypeVar below
+
+T = TypeVar("T")
+S = TypeVar("S")
+
+class Box(Generic[T]):
+    def __init__(self, value: T):
+        self.value = value
+
+class Sized(Protocol):
+    def __len__(self) -> int: ...         # structural conformance
+
+class User(TypedDict, total=False):
+    name: str
+    age: int
+
+Role = Literal["admin", "user", "guest"]
+Alias = list[dict[str, Any]]
+
+type Point = tuple[float, float]            # 3.12+ type alias statement
+```
+
+- `Any` يعطّل الفحص في ذلك الموضع؛ فضّله لـ`object` إن أردت تقبّل أي شيء دون تلوث نوعي.
+- التلميحات لا تُنفَّذ وقت التشغيل افتراضياً؛ أدوات خارجية (mypy/pyright) تتحقق منها ساكناً.
+- `from __future__ import annotations` يؤجّل تقييم التلميحات كسلاسل (يحل مشكلات الترتيب/الأصناف الأمامية).
+
+## 13) الأصناف والوراثة وMRO
+
+```python
+from abc import ABC, abstractmethod
+from enum import Enum, StrEnum, auto
+
+class Shape(ABC):
+    kind = "shape"                        # class variable
+
+    def __init__(self, name: str):
+        self.name = name
+
+    @abstractmethod
+    def area(self) -> float: ...
+
+    @classmethod
+    def unit(cls, name):
+        obj = cls(name)
+        return obj
+
+    @staticmethod
+    def pi() -> float:
+        return 3.14159
+
+    @property
+    def label(self) -> str:
+        return f"{self.kind}:{self.name}"
+
+class Circle(Shape):
+    kind = "circle"
+
+    def __init__(self, name, r):
+        super().__init__(name)
+        self.r = r
+
+    def area(self):
+        return Shape.pi() * self.r ** 2
+
+print(Circle.__mro__)   # [Circle, Shape, ABC, object] - C3 algorithm
+```
+
+### dataclass وenum
+
+```python
+from dataclasses import dataclass, field
+
+@dataclass(frozen=True, slots=True)       # slots: less memory, frozen: immutable
+class User:
+    name: str
+    age: int = 0
+    tags: list[str] = field(default_factory=list)
+
+class Status(StrEnum):
+    OK = "ok"
+    FAIL = "fail"
+
+class Priority(Enum):
+    LOW = auto()
+    HIGH = auto()
+```
+
+> التكوين (composition) يفضَّل على الوراثة العميقة. `__slots__` يمنع `__dict__` للنسخ فيقلّل الذاكرة ويمنع إضافة سمات عشوائية.
+
+## 14) نموذج البيانات وطرائق dunder
+
+| الطريقة | المعنى | مثال للمقارنة |
+|---|---|---|
+| `__init__` | تهيئة النسخة | `User("n")` |
+| `__repr__` | تمثيل للمطوّر | `repr(x)` |
+| `__str__` | تمثيل للمستخدم | `str(x)` |
+| `__eq__/__hash__` | مساواة وتجزئة | `a == b`, مفاتيح dict |
+| `__len__` | الطول | `len(x)` |
+| `__getitem__/__setitem__` | فهرسة | `x[i]` |
+| `__iter__/__next__` | تكرار | `for x in obj` |
+| `__bool__` | قيمة منطقية | `if obj:` |
+| `__call__` | قابل للاستدعاء | `obj()` |
+| `__enter__/__exit__` | مدير سياق | `with obj:` |
+| `__add__/__mul__...` | عمليات | `a + b` |
+
+```python
+class Bag:
+    def __init__(self, items):
+        self.items = list(items)
+
+    def __len__(self):
+        return len(self.items)
+
+    def __iter__(self):
+        return iter(self.items)
+
+    def __contains__(self, item):
+        return item in self.items
+
+    def __repr__(self):
+        return f"Bag({self.items!r})"
+
+    def __eq__(self, other):
+        return isinstance(other, Bag) and self.items == other.items
+
+    __hash__ = None   # mutable => unhashable
+```
+
+## 15) المكررات والمولدات وitertools
+
+```python
+def countdown(n):
+    while n > 0:
+        yield n
+        n -= 1
+
+gen = countdown(3)       # generator: produces on demand
+list(gen)                # [3, 2, 1]
+sum(x * x for x in range(100))   # generator without intermediate list
+
+def flatten_nested(nested):
+    for sub in nested:
+        yield from sub   # delegate to another iterator
+```
+
+| دالة itertools | الوصف |
+|---|---|
+| `count(start, step)` | عدّاد لا نهائي |
+| `cycle(iterable)` | تكرار دوري |
+| `chain(a, b)` | سلاسل متصلة |
+| `product(a, b)` | جداء ديكارتي |
+| `permutations/combinations` | تبديلات/تركيبات |
+| `groupby` | تجميع (يحتاج فرز مسبق عادة) |
+| `islice(it, n)` | أول n عنصر |
+| `accumulate(it, func)` | تراكم (مجموع تراكمي افتراضياً) |
+| `tee(it, n)` | نسخ المكرر |
+
+> المولّدات كسولة: لا تستهلك الذاكرة ولا تُحسَب حتى تُطلب القيم. لكنها أحادية الاستهلاك — بعد استنفادها لا تعود.
+
+## 16) الاستثناءات ومديرو السياق
+
+```python
+class InsufficientFunds(Exception):
+    def __init__(self, amount, balance):
+        super().__init__(f"need {amount}, have {balance}")
+        self.amount = amount
+        self.balance = balance
+
+def withdraw(balance, amount):
+    if amount > balance:
+        raise InsufficientFunds(amount, balance) from None
+    return balance - amount
+
+try:
+    withdraw(50, 100)
+except InsufficientFunds as e:
+    print(e.amount, e.balance)
+except (ValueError, TypeError) as e:
+    print("bad input", e)
+else:
+    print("ok")
+finally:
+    print("always runs")
+
+# exception groups (3.11+)
+try:
+    ...
+except* ValueError as eg:
+    for exc in eg.exceptions:
+        print(exc)
+```
+
+```python
+from contextlib import contextmanager, suppress
+
+@contextmanager
+def managed(path):
+    f = open(path, "w", encoding="utf-8")
+    try:
+        yield f
+    finally:
+        f.close()
+
+with suppress(FileNotFoundError):
+    with managed("out.txt") as f:
+        f.write("hi\n")
+```
+
+> اسلوب EAFP (اطلب المغفرة) شائع في Python: جرّب العملية والقط الاستثناء، بدل الفحص المسبق المطوّل.
+
+## 17) الوحدات والحزم والتغليف
+
+```python
+import os
+import json as js                          # aliased
+from pathlib import Path
+from collections import Counter, defaultdict
+
+# inside a package: explicit relative import
+# from .utils import helper
+# from ..config import settings
+```
+
+هيكل مشروع قياسي:
+
+```
+myapp/
+├── pyproject.toml
+├── src/
+│   └── myapp/
+│       ├── __init__.py
+│       ├── __main__.py      # python -m myapp
+│       ├── core.py
+│       └── utils/
+│           └── __init__.py
+└── tests/
+    └── test_core.py
+```
+
+```toml
+# pyproject.toml (abridged)
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "myapp"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["requests>=2.32"]
+
+[project.scripts]
+myapp = "myapp.core:main"
+```
+
+- `if __name__ == "__main__":` نقطة دخول للسكربتات المفردة.
+- تجنب نطاقات الأسماء المشابهة لأسماء وحدات قياسية (`json.py` محلي سيظلّل القياسية) — سبب شائع لأخطاء استيراد محيرة.
+- الاستيرادات النسبية داخل الحزم فقط؛ السكربتات المفردة تستخدم المطلقة.
+
+## 18) نموذج الذاكرة
+
+```python
+a = [1, 2, 3]
+b = a                  # alias, same object
+b.append(4)
+print(a)                 # [1, 2, 3, 4] - shared mutation
+
+c = a.copy()             # shallow copy: new list, shared elements
+d = list(a)              # equivalent
+
+x = 10
+y = x
+y += 1                   # integers are immutable: y is a new object
+print(x)                 # 10
+
+s1 = "hello"
+s2 = "hello"
+print(s1 is s2)          # may be True (string interning) - do not rely on it
+print(s1 == s2)          # always True for equal values
+```
+
+- المتغير اسم مرتبط بكائن؛ الإسناد يربط الاسم، لا ينسخ الكائن.
+- قابل للتعديل (`list/dict/set`): التعديل ينعكس على كل المراجع. غير قابل (`int/str/tuple/frozenset`): أي «تعديل» يخلق كائناً جديداً.
+- CPython يدير الذاكرة بعدّ المراجع + جامع قمامة دوري للحلقات المرجعية (`gc` module). تفاصيل التنفيذ ليست جزءاً من اللغة في بدائل التنفيذ الأخرى.
+- `copy.deepcopy` للنسخ العميق (مكلف؛ فضّل التصميم الذي يتجنبه).
+
+## 19) الإدخال/الإخراج والملفات
+
+```python
+from pathlib import Path
+
+p = Path("data") / "notes.txt"
+p.parent.mkdir(parents=True, exist_ok=True)
+
+# read/write whole text
+text = p.read_text(encoding="utf-8")
+p.write_text(text + "line\n", encoding="utf-8")
+
+# line by line (constant memory)
+with p.open("r", encoding="utf-8") as f:
+    for line in f:
+        print(line.rstrip("\n"))
+
+# binary
+raw = p.read_bytes()
+p.write_bytes(raw)
+
+# append
+with p.open("a", encoding="utf-8") as f:
+    f.write("appended\n")
+```
+
+| الوضع | المعنى |
+|---|---|
+| `"r"` | قراءة نصية (الافتراضي) |
+| `"w"` | كتابة (يفرّغ الملف) |
+| `"x"` | إنشاء حصري (خطأ إن وُجد) |
+| `"a"` | إضافة في النهاية |
+| `"b"` | ثنائي (`rb`, `wb`...) |
+| `"+"` | قراءة وكتابة (`r+`, `w+`...) |
+
+```python
+import json, csv, tempfile, shutil
+
+data = json.loads('{"a": 1}')
+out = json.dumps(data, indent=2, ensure_ascii=False)
+
+with Path("rows.csv").open(newline="", encoding="utf-8") as f:
+    rows = list(csv.DictReader(f))
+
+with tempfile.NamedTemporaryFile("w+", encoding="utf-8", delete=False) as tf:
+    tf.write("tmp")
+    tmp_name = tf.name
+
+shutil.copy("src.txt", "dst.txt")
+shutil.copytree("dir", "dir_copy", dirs_exist_ok=True)
+Path(tmp_name).unlink(missing_ok=True)
+```
+
+> `pickle` ينشئ قراءة كود عند فك التسلسل — لا تفك أبداً ملفات pickle من مصادر غير موثوقة. فضّل JSON.
+
+## 20) التواريخ والرياضيات والعشوائية والتجزئة والبيئة
+
+```python
+from datetime import date, datetime, time, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+today = date.today()
+now = datetime.now(ZoneInfo("Africa/Casablanca"))
+later = now + timedelta(days=7)
+span = later - now                     # timedelta
+
+now.strftime("%Y-%m-%d %H:%M:%S")
+datetime.fromisoformat("2026-12-14T10:00:00+01:00")
+
+import math, statistics
+math.sqrt(16), math.gcd(12, 18), math.hypot(3, 4)
+statistics.mean([1, 2, 3]), statistics.median([1, 2, 3])
+```
+
+```python
+import random, secrets, hashlib, hmac, base64, uuid, os
+
+random.randint(1, 6)                   # not cryptographically secure
+random.choice(["a", "b"])
+random.shuffle(lst)
+
+secrets.token_hex(16)                  # cryptographically secure tokens
+secrets.randbelow(100)
+
+hashlib.sha256(b"data").hexdigest()
+hmac.new(key, msg, hashlib.sha256).hexdigest()
+base64.b64encode(b"hi").decode()      # "aGk="
+uuid.uuid4()
+
+os.environ.get("PORT", "8080")
+os.getenv("HOME")
+```
+
+> التوقيتات الواعية بالمنطقة الزمنية (aware) فقط آمنة للحساب؛ تجنب `datetime.now()` الساذجة في الأنظمة الموزعة.
+
+## 21) التزامن وasync
+
+```python
+import threading, queue
+
+q = queue.Queue()
+lock = threading.Lock()
+
+def worker(q, lock):
+    while True:
+        item = q.get()
+        if item is None:
+            break
+        with lock:
+            print("got", item)
+        q.task_done()
+
+t = threading.Thread(target=worker, args=(q, lock), daemon=True)
+t.start()
+q.put(42)
+q.join()                               # wait for all items to complete
+```
+
+```python
+from concurrent.futures import ThreadPoolExecutor, ProcessPoolExecutor, as_completed
+
+def fetch(url): ...
+
+with ThreadPoolExecutor(max_workers=8) as ex:
+    futures = [ex.submit(fetch, u) for u in urls]
+    for fut in as_completed(futures):
+        print(fut.result(timeout=10))
+
+with ProcessPoolExecutor() as ex:
+    results = list(ex.map(cpu_heavy, items))
+```
+
+### asyncio
+
+```python
+import asyncio
+
+async def fetch(url):
+    await asyncio.sleep(0.1)
+    return url
+
+async def main():
+    results = await asyncio.gather(fetch("a"), fetch("b"))
+    # TaskGroup (3.11+): structured cancellation on task failure
+    async with asyncio.TaskGroup() as tg:
+        tg.create_task(fetch("c"))
+        tg.create_task(fetch("d"))
+    data = await asyncio.wait_for(fetch("e"), timeout=5)
+
+asyncio.run(main())
+```
+
+- GIL (CPython) يمنع التوازي الحقيقي للخيوط في الحساب النقي؛ الخيوط ممتازة لـI/O، والعمليات (multiprocessing) للحساب.
+- في async: لا تحظر الحلقة (لا `time.sleep` ولا حساب ثقيل) وإلا تجمّد كل المهام.
+
+## 22) الشبكات
+
+```python
+import socket
+
+with socket.create_connection(("example.com", 80), timeout=5) as s:
+    s.sendall(b"GET / HTTP/1.0\r\nHost: example.com\r\n\r\n")
+    data = b""
+    while chunk := s.recv(4096):
+        data += chunk
+print(data[:100])
+```
+
+```python
+from http.client import HTTPSConnection
+from urllib.parse import urlparse, urlencode
+
+conn = HTTPSConnection("example.com", timeout=10)
+conn.request("GET", "/")
+resp = conn.getresponse()
+print(resp.status, resp.reason)
+body = resp.read().decode("utf-8", "replace")
+
+query = urlencode({"q": "python", "page": 1})
+url = urlparse("https://example.com/search?" + query)
+```
+
+- للمشاريع الحقيقية استخدم `requests`/`httpx` (طرف ثالث) أو `urllib.request` القياسية مع إدارة أخطاء ومهلات.
+- `http.server` القياسية مناسبة للتطوير المحلي فقط، لا للإنتاج.
+
+```bash
+python -m http.server 8000 --directory ./public
+```
+
+## 23) جولة في المكتبة القياسية
+
+| الوحدة | أبرز ما فيها |
+|---|---|
+| `pathlib` | مسارات كائنات (`Path`, `read_text`, `glob`) |
+| `os`, `sys` | نظام ملفات، وسائط، إصدار، مسارات |
+| `json`, `csv`, `configparser` | تسلسل بيانات شائع |
+| `re` | تعبيرات نمطية |
+| `datetime`, `zoneinfo`, `calendar` | وقت وتواريخ ومناطق زمنية |
+| `collections` | Counter, deque, defaultdict, namedtuple |
+| `itertools`, `functools` | أدوات تكرار ودوال |
+| `dataclasses`, `enum`, `typing` | هياكل وتصنيفات |
+| `contextlib` | مديرو سياق جاهزون |
+| `logging` | تسجيل متدرج المستويات |
+| `argparse` | واجهات سطر أوامر |
+| `subprocess`, `shutil`, `tempfile` | عمليات خارجية ونظام ملفات |
+| `sqlite3` | قاعدة بيانات مضمّنة |
+| `threading`, `multiprocessing`, `asyncio` | تزامن |
+| `socket`, `http.client`, `urllib` | شبكات |
+| `hashlib`, `hmac`, `secrets`, `base64` | تشفير خفيف وترميز |
+| `unittest`, `doctest` | اختبارات مدمجة |
+| `pickle` | تسلسل Python (تحذير أمني) |
+| `warnings`, `weakref`, `gc` | تحذيرات وذاكرة |
+| `textwrap`, `string`, `pprint` | نصوص وعرض |
+
+## 24) الاختبارات
+
+```python
+# unittest
+import unittest
+
+class TestMath(unittest.TestCase):
+    def test_add(self):
+        self.assertEqual(add(1, 2), 3)
+
+    def test_raises(self):
+        with self.assertRaises(ValueError):
+            int("x")
+
+if __name__ == "__main__":
+    unittest.main()
+```
+
+```python
+# pytest (third-party, most popular)
+import pytest
+
+@pytest.mark.parametrize("a,b,expected", [(1, 2, 3), (0, 0, 0), (-1, 1, 0)])
+def test_add(a, b, expected):
+    assert add(a, b) == expected
+
+def test_file(tmp_path):
+    p = tmp_path / "x.txt"
+    p.write_text("hi", encoding="utf-8")
+    assert p.read_text(encoding="utf-8") == "hi"
+
+def test_env(monkeypatch):
+    monkeypatch.setenv("MODE", "test")
+    assert load_mode() == "test"
+
+def test_mock(mocker):
+    m = mocker.patch("app.fetch")
+    m.return_value = "ok"
+    assert run() == "ok"
+```
+
+```bash
+python -m unittest discover -s tests -v
+pytest -q
+pytest --cov=src --cov-report=term-missing
+python -m doctest app.py -v
+```
+
+## 25) التصحيح والتسجيل والتحليل الأدائي
+
+```python
+import logging
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+)
+log = logging.getLogger(__name__)
+log.info("started %s", "app")
+log.warning("slow path")
+log.exception("failed")   # inside except: logs the full traceback
+```
+
+```python
+breakpoint()   # drops into pdb here
+```
+
+```bash
+python -m pdb script.py
+# (Pdb) l / n / s / c / p expr / pp expr / bt / q
+
+python -X dev script.py              # development mode warnings
+python -W error::DeprecationWarning script.py
+python -m cProfile -s cumtime script.py
+python -m timeit -s 'import json' 'json.loads("{}")'
+python -c "import tracemalloc; tracemalloc.start(); ..."
+```
+
+| الأداة | الغرض |
+|---|---|
+| `pdb` / `breakpoint()` | تصحيح تفاعلي سطر بسطر |
+| `logging` | سجلات متدرجة قابلة للتصدير للملفات/الشبكة |
+| `cProfile` + `pstats` | ربط زمني الدوال (CPU) |
+| `timeit` | قياس مقاطع صغيرة بدقة |
+| `tracemalloc` | تتبع تخصيصات الذاكرة |
+| `resource` (Unix) | حدود واستخدام موارد العملية |
+
+## 26) الأداء والأمان
+
+### الأداء
+
+- فضّل المدمجات السريعة (`sum`, `min/max`, `sorted` بلا حلقات يدوية) على الحلقات الصريحة عند الإمكان.
+- المولّدات والتعبيرات توفر الذاكرة لكنها ليست أسرع دائماً من القوائم — قِس قبل التحسين.
+- تجنب `+` المتكرر للنصوص في حلقة: استخدم `"".join(parts)` أو `io.StringIO`.
+- التخزين المؤقت (`functools.cache`) يفوز كثيراً مع الدوال النقية المكلفة.
+- للعمل الحسابي الثقيل: NumPy (طرف ثالث) أو عمليات منفصلة، لا حلقات Python خام.
+
+### الأمان
+
+```python
+import subprocess, shlex
+
+# safe: argument list, no shell
+subprocess.run(["git", "status"], check=True)
+
+# dangerous: shell=True with user input = command injection
+# subprocess.run(f"ls {user_input}", shell=True)
+```
+
+| الخطر | التخفيف |
+|---|---|
+| `eval`/`exec` على مدخلات | تجنّب كلياً؛ استخدم `ast.literal_eval` للبيانات |
+| `pickle.load` من ملف غير موثوق | رفض؛ استخدم JSON |
+| `subprocess(..., shell=True)` | قائمة وسائط + `shlex.quote` عند الضرورة |
+| SQL injection | معاملات مهيأة (`execute(sql, params)`) أبداً لا تجميع سلسلة |
+| أسرار في الكود | متغيرات بيئة / ملفات أسرار، لا commit للأسرار |
+| عشوائية ضعيفة للرموز | `secrets` لا `random` |
+| كلمات مرور | `hashlib` مع ملح + تكرار (أو bcrypt/argon2 طرف ثالث)؛ لا MD5/SHA1 وحيدة |
+| مسارات من مستخدم | تحقق من الحدود (`Path.resolve()` داخل الجذر المسموح) |
+
+```bash
+pip-audit                 # dependency vulnerability scan (third-party)
+bandit -r src/            # static security scan (third-party)
+pip install --require-hashes -r requirements.txt   # consistent installs
+```
+
+## 27) الأساليب والاصطلاحات والأخطاء الشائعة
+
+- PEP 8: أربعة مسافات، أسطر ≤ 79 حرفاً تقريباً، سطران فارغان بين الدوال العلوية.
+- تسمية: `snake_case` للدوال/المتغيرات، `PascalCase` للأصناف، `UPPER_SNAKE` للثوابت، بادئة `_` للخاص.
+- اكتب docstring للدوال العامة (`"""..."""`) مع الوسائط والقيمة المرجعة والأخطاء.
+
+| الخطأ | التصحيح |
+|---|---|
+| قيمة افتراضية قابلة للتعديل (`def f(x=[])`) | `None` ثم إنشاء داخل الجسم |
+| مقارنة `is` للقيم | استخدم `==` (احتفظ بـ`is` لـ`None` والهويات) |
+| تعديل قائمة أثناء المرور عليها | مرّر على نسخة أو ابنِ قائمة جديدة |
+| `except:` عارية تبتلع كل شيء | حدّد الاستثناءات دائماً |
+| الاعتماد على ترتيب `set` | غير مضمون؛ رتّب عند الحاجة لعرض حتمي |
+| `import *` | استورد أسماء صريحة |
+| نسيان `encoding="utf-8"` | السلوك الافتراضي يختلف حسب النظام |
+| إغلاق متأخر الربط في حلقة (`lambda` داخل `for`) | التقط بالقيمة عبر وسيط افتراضي أو `functools.partial` |
+| قسمة صحيحة بـ `/` | `//` للقِسم الصحيح، `%` للباقي |
+| مقارنة عائمة بـ `==` | قارن بفرق مطلق صغير أو `Decimal` |
+| استثناءات بلا سياق | `raise ... from e` للحفاظ على السلسلة |
+| `os.system` | `subprocess.run` بقائمة وسائط |
+
+## 28) ملحق الأوامر والمصادر
+
+### البيئة والحزم
+
+```bash
+python3 --version
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -U pip
+pip install requests
+pip freeze > requirements.txt
+pip install -r requirements.txt
+pip list
+pip show requests
+deactivate
+```
+
+### التشغيل والفحص
+
+```bash
+python script.py arg1 arg2
+python -m package.module
+python -m py_compile app.py
+python -m json.tool data.json
+python -m http.server 8000
+python -m zipapp appdir -o app.pyz -p "/usr/bin/env python3"
+python -m site
+python -m sysconfig | head
+```
+
+### الجودة والاختبار
+
+```bash
+pytest -q
+pytest tests/test_api.py -v -k login
+python -m unittest discover -s tests
+python -m mypy src/
+python -m ruff check .
+python -m ruff format .
+python -m black --check .
+python -m bandit -r src/
+coverage run -m pytest && coverage report
+```
+
+### المصادر الرسمية
+
+- التوثيق الكامل: https://docs.python.org/3/
+- مرجع اللغة: https://docs.python.org/3/reference/
+- مكتبة قياسية: https://docs.python.org/3/library/
+- أدوات التغليف (PyPA): https://packaging.python.org/
+- PEP 8 (الأسلوب): https://peps.python.org/pep-0008/
+- PEP 484 (Typing): https://peps.python.org/pep-0484/
+

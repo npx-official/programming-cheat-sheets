@@ -2,7 +2,7 @@
 
 In-depth, bilingual reference sheets for programming languages and everyday symbols. Every sheet is self-contained, example-driven, and covers the whole language surface: syntax, types, memory, standard library, tooling, testing, security, pitfalls, and a command appendix.
 
-**English (main)** · **[العربية](README.ar.md)**
+**English (main)** · **[Arabic](README.ar.md)**
 
 [License: MIT](LICENSE)
 
@@ -12,7 +12,7 @@ In-depth, bilingual reference sheets for programming languages and everyday symb
 
 ### Systems & Performance
 
-| Sheet | English | العربية |
+| Sheet | English | Arabic |
 |---|---|---|
 | **C** — types, pointers, memory, preprocessor, POSIX, tooling, debugging | [en/c.md](en/c.md) | [ar/c.md](ar/c.md) |
 | **C++** — RAII, move semantics, templates/concepts, STL, ranges, concurrency, CMake | [en/cpp.md](en/cpp.md) | [ar/cpp.md](ar/cpp.md) |
@@ -22,7 +22,7 @@ In-depth, bilingual reference sheets for programming languages and everyday symb
 
 ### Web & Databases
 
-| Sheet | English | العربية |
+| Sheet | English | Arabic |
 |---|---|---|
 | **JavaScript** — ES2023+, prototypes, async/event loop, DOM, Node.js, tooling | [en/javascript.md](en/javascript.md) | [ar/javascript.md](ar/javascript.md) |
 | **TypeScript** — types, generics, utility types, narrowing, modules, tsconfig | [en/typescript.md](en/typescript.md) | [ar/typescript.md](ar/typescript.md) |
@@ -31,7 +31,7 @@ In-depth, bilingual reference sheets for programming languages and everyday symb
 
 ### Scripting & Automation
 
-| Sheet | English | العربية |
+| Sheet | English | Arabic |
 |---|---|---|
 | **Python** — data model, typing, generators, decorators, dataclasses, asyncio, packaging | [en/python.md](en/python.md) | [ar/python.md](ar/python.md) |
 | **Ruby** — blocks, classes, modules, exceptions, gems, standard library | [en/ruby.md](en/ruby.md) | [ar/ruby.md](ar/ruby.md) |
@@ -39,14 +39,14 @@ In-depth, bilingual reference sheets for programming languages and everyday symb
 
 ### Enterprise
 
-| Sheet | English | العربية |
+| Sheet | English | Arabic |
 |---|---|---|
 | **Java** — collections, streams, records, exceptions, concurrency, Maven/Gradle | [en/java.md](en/java.md) | [ar/java.md](ar/java.md) |
 | **C#** — properties, LINQ, async/await, collections, JSON, NuGet, .NET CLI | [en/csharp.md](en/csharp.md) | [ar/csharp.md](ar/csharp.md) |
 
 ### Reference
 
-| Sheet | English | العربية |
+| Sheet | English | Arabic |
 |---|---|---|
 | **Symbols** — operators, precedence, pointers, printf/f-strings, escapes, regex, math | [en/symbols.md](en/symbols.md) | [ar/symbols.md](ar/symbols.md) |
 
@@ -101,12 +101,6 @@ programming-cheat-sheets/
 ├── en/              # English sheets + folder index
 └── ar/              # Arabic sheets + folder index
 ```
-
-## Adding a language
-
-1. Create `en/name.md` and its Arabic counterpart `ar/name.md` with the same filename.
-2. Follow the coverage list above and keep code comments in English.
-3. Add rows to `README.md`, `README.ar.md`, `en/README.md` and `ar/README.md`.
 
 ## License
 

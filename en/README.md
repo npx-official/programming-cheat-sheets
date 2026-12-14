@@ -2,7 +2,7 @@
 
 Quick reference sheets for programming languages and everyday symbols.
 
-[→ العربية](../README.ar.md) · [Arabic folder index](../ar/README.md) · [Main index](../README.md)
+[→ Arabic](../README.ar.md) · [Arabic folder index](../ar/README.md) · [Main index](../README.md)
 
 ## Systems & Performance
 

@@ -1493,5 +1493,4 @@ try (PreparedStatement ps = conn.prepareStatement(
 - Always close `ResultSet`, `Statement`, and `Connection` (try-with-resources). SQLState/error codes are driver-specific; log the SQL, not credentials.
 - Stored procedures: `CallableStatement cs = conn.prepareCall("{call transfer(?, ?)}")` with `registerOutParameter`.
 
-<!-- PART3 -->
 

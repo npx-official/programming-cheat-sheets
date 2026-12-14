@@ -1612,4 +1612,3 @@ mail('to@example.com', 'Subject', "Body\n", ['From' => 'app@example.com']);
 
 `mail()` needs a configured MTA/sendmail and gives weak deliverability; prefer an SMTP library (Symfony Mailer, PHPMailer) with authentication and TLS.
 
-<!-- PART6 -->
